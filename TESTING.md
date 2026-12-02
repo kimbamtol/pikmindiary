@@ -7,7 +7,7 @@
 
 | | 무엇 | 언제 | 시간 |
 |---|---|---|---|
-| **1겹** | 자동 테스트 358개 (`tests/`) | 코드를 고칠 때마다 | 90초 |
+| **1겹** | 자동 테스트 366개 (`tests/`) | 코드를 고칠 때마다 | 95초 |
 | **2겹** | 아래 사람 체크리스트 | 배포 전 | 5분 |
 
 ---
@@ -46,6 +46,7 @@ python manage.py test tests.test_upload -v 2   # 한 묶음만
 | `tests/test_update_log.py` | 업데이트 내역 달 버튼 — **줄이 안 사라짐**, 최신이 앞, **고침 오탐 방지**, 버튼과 칸 이름표 짝 | 18 |
 | `tests/test_client_ip.py` | 방문자 IP 와 봇 차단 — **차단 우회 방지**, **진짜 방문자 오탐 방지**, 인증서 갱신 통로, 444 금지 | 13 |
 | `tests/test_card_thumb.py` | 목록 카드 사진 — **N+1 재발 방지**, 작은 사진 실패해도 글은 삶, 카드가 빈칸이 안 됨, lazy | 13 |
+| `tests/test_db_lock.py` | DB 잠김 — **WAL 과 IMMEDIATE 가 짝으로 켜져 있음**, 운영 파일이 실제로 WAL, 커밋 내구성, 실제 동시 쓰기 재현 | 8 |
 
 공통 바탕은 `tests/base.py`에 있다. `make_user()`, `make_coord()`, `make_image()`로
 재료를 만들고, `login()`으로 로그인한다.
@@ -195,6 +196,9 @@ sudo tail -200 /var/log/nginx/access.log | awk '$9>=500'
 | 어두운 배경에 어두운 글씨 | `seasons.css`가 `!important`로 색을 덮어쓴다 |
 | CSS를 고쳤는데 그대로 | `collectstatic` 안 했거나 `?v=` 안 올림 |
 | 템플릿을 고쳤는데 그대로 | `DEBUG=False`라 캐시된다. gunicorn 재시작 필요 |
+| `database is locked` | SQLite 기본값이 `journal_mode=delete` + `BEGIN DEFERRED` 였다. 2026-12-02 에 374건. `config/settings.py` 의 `OPTIONS` 로 WAL + IMMEDIATE |
+| WAL 로 바꿨는데 잠김이 **더** 심해짐 | `transaction_mode` 를 같이 안 바꿨다. WAL+DEFERRED 는 300번에 272번 터진다. 둘은 한 짝이다 |
+| 설정은 WAL 인데 안 빨라짐 | `journal_mode` 는 DB 파일 머리에 적힌다. 한 번 연결해서 전환해 줘야 한다 (`tests/test_db_lock.py` 가 본다) |
 | 옆 글을 가린다 | grid에 `minmax(0,1fr)`과 `min-width:0`이 빠졌다 |
 | `hidden`인데 보인다 | CSS `display`가 이긴다. `[hidden]{display:none!important}` |
 | 링크 미리보기 엑박 | og:image가 없는 파일이거나 상대경로 |

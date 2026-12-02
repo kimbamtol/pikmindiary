@@ -94,10 +94,41 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/5.0/ref/settings/#databases
+# SQLite 는 기본이 journal_mode=delete 다. 그 모드에서는 누가 쓰는 동안 읽기가
+# 전부 막히고, 읽는 동안에는 쓰기가 막힌다. 2026-12-02 에 쌓인 사진 2,900장의
+# 작은 사진을 만들다가 「database is locked」를 374번 봤다. 사람이 글을 쓰는
+# 순간 다른 사람의 화면이 밀리는 것도 같은 원인이다.
+#
+# WAL 은 바뀐 내용을 옆 파일(db.sqlite3-wal)에 먼저 적어서 읽기와 쓰기가 서로
+# 기다리지 않는다. 쓰기끼리는 여전히 한 번에 한 명이다.
+#
+# journal_mode 는 DB 파일 자체에 적히므로 한 번 바꾸면 남는다. 그래도 여기에
+# 적어두는 이유는 두 가지다.
+#   1. 테스트 DB 처럼 새로 만들어지는 파일에도 똑같이 붙는다
+#   2. DB 를 복사해 가거나 새로 받아도 설정이 따라온다
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        'OPTIONS': {
+            'init_command': (
+                'PRAGMA journal_mode=WAL;'
+                # 커밋마다 디스크에 확실히 쓴다. WAL 로 바꾸면서 속도를 더 얻으려고
+                # NORMAL 로 낮추는 설정이 흔하지만, 그러면 전원이 갑자기 꺼질 때
+                # 마지막 몇 건이 사라질 수 있다. 막으려던 건 느림이 아니라
+                # 잠김이고, 글 한 건은 되돌릴 수 없으니 FULL 을 유지한다.
+                'PRAGMA synchronous=FULL;'
+                'PRAGMA temp_store=MEMORY;'
+                # wal 파일이 약 1MB 를 넘으면 본 파일로 옮긴다. 안 하면 계속 커진다.
+                'PRAGMA wal_autocheckpoint=256;'
+            ),
+            # 쓰기 트랜잭션은 시작할 때 바로 쓰기 자리를 잡는다. 기본값(DEFERRED)은
+            # 읽다가 쓰려는 순간에야 자리를 달라고 하는데, 그 사이 남이 먼저
+            # 잡아버리면 기다리지도 못하고 즉시 「database is locked」가 난다.
+            'transaction_mode': 'IMMEDIATE',
+            # 남이 쓰는 중이면 20초까지 기다린다 (Django 기본값은 5초).
+            'timeout': 20,
+        },
     }
 }
 
