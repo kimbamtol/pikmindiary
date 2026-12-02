@@ -331,6 +331,8 @@ def coordinate_create(request):
     from datetime import datetime, time as dt_time
     
     # 클라이언트 IP 가져오기
+    # X-Forwarded-For 를 믿어도 되는 이유는 nginx 가 덮어쓰기 때문이다.
+    # 자세한 설명은 apps/accounts/middleware.py 의 _get_client_ip 참고.
     def get_client_ip(request):
         x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
         if x_forwarded_for:
@@ -912,6 +914,7 @@ def toggle_nerf_report(request, pk):
     from .models import NerfReport
 
     coordinate = get_object_or_404(Coordinate, pk=pk)
+    # 맨 앞 값을 쓰는 근거는 apps/accounts/middleware.py 의 _get_client_ip 참고.
     ip = request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[0].strip() \
         or request.META.get('REMOTE_ADDR')
 
