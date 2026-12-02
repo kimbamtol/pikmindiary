@@ -7,7 +7,7 @@
 
 | | 무엇 | 언제 | 시간 |
 |---|---|---|---|
-| **1겹** | 자동 테스트 366개 (`tests/`) | 코드를 고칠 때마다 | 95초 |
+| **1겹** | 자동 테스트 369개 (`tests/`) | 코드를 고칠 때마다 | 95초 |
 | **2겹** | 아래 사람 체크리스트 | 배포 전 | 5분 |
 
 ---
@@ -44,8 +44,8 @@ python manage.py test tests.test_upload -v 2   # 한 묶음만
 | `tests/test_gone.py` | 없어졌다는 제보 — **「?」 표식**, 찬반 한 표, **N+1 방지**, 없어짐 확정 | 25 |
 | `tests/test_seo.py` | 검색 엔진에 보이는 것 — **사이트맵이 안 잘림**, **쪽수 canonical 유지**, www 정규화, **사이트맵 N+1 방지** | 12 |
 | `tests/test_update_log.py` | 업데이트 내역 달 버튼 — **줄이 안 사라짐**, 최신이 앞, **고침 오탐 방지**, 버튼과 칸 이름표 짝 | 18 |
-| `tests/test_client_ip.py` | 방문자 IP 와 봇 차단 — **차단 우회 방지**, **진짜 방문자 오탐 방지**, 인증서 갱신 통로, 444 금지 | 13 |
-| `tests/test_card_thumb.py` | 목록 카드 사진 — **N+1 재발 방지**, 작은 사진 실패해도 글은 삶, 카드가 빈칸이 안 됨, lazy | 13 |
+| `tests/test_client_ip.py` | 방문자 IP 와 봇 차단 — **차단 우회 방지**, **진짜 방문자 오탐 방지**, **우리 감시 스크립트 오탐 방지**, 인증서 갱신 통로, 444 금지 | 14 |
+| `tests/test_card_thumb.py` | 목록 카드 사진 — **N+1 재발 방지**, 작은 사진 실패해도 글은 삶, **실패해도 고아 파일 안 남김**, **없는 파일을 가리키면 원본으로**, lazy | 15 |
 | `tests/test_db_lock.py` | DB 잠김 — **WAL 과 IMMEDIATE 가 짝으로 켜져 있음**, 운영 파일이 실제로 WAL, 커밋 내구성, 실제 동시 쓰기 재현 | 8 |
 
 공통 바탕은 `tests/base.py`에 있다. `make_user()`, `make_coord()`, `make_image()`로
@@ -199,6 +199,9 @@ sudo tail -200 /var/log/nginx/access.log | awk '$9>=500'
 | `database is locked` | SQLite 기본값이 `journal_mode=delete` + `BEGIN DEFERRED` 였다. 2026-12-02 에 374건. `config/settings.py` 의 `OPTIONS` 로 WAL + IMMEDIATE |
 | WAL 로 바꿨는데 잠김이 **더** 심해짐 | `transaction_mode` 를 같이 안 바꿨다. WAL+DEFERRED 는 300번에 272번 터진다. 둘은 한 짝이다 |
 | 설정은 WAL 인데 안 빨라짐 | `journal_mode` 는 DB 파일 머리에 적힌다. 한 번 연결해서 전환해 줘야 한다 (`tests/test_db_lock.py` 가 본다) |
+| **사이트가 안 열린다고 알림이 오는데 멀쩡함** | nginx 봇 차단이 우리 감시 스크립트(`hermes/bin/watch_host.py`)를 403 으로 막았다. 알림은 「403」만 말해주고 gunicorn 재시작으로는 안 고쳐진다. **`sudo awk '$9==403' /var/log/nginx/access.log` 를 먼저 본다.** 403 은 nginx 가 내므로 gunicorn 로그에는 안 찍힌다 |
+| 카드 사진 몇 장만 깨져 보임 | `thumbnail` 칸은 채워졌는데 파일이 없는 상태. 2026-12-02 에 3장. 지금은 `card_url` 이 파일 유무를 확인해 원본으로 넘긴다 |
+| `media/coordinates/thumbs` 가 DB 보다 많음 | 작은 사진을 쓴 뒤 DB 저장이 터져서 생긴 고아 파일. 374장 18.4MB 가 그렇게 쌓였다 |
 | 옆 글을 가린다 | grid에 `minmax(0,1fr)`과 `min-width:0`이 빠졌다 |
 | `hidden`인데 보인다 | CSS `display`가 이긴다. `[hidden]{display:none!important}` |
 | 링크 미리보기 엑박 | og:image가 없는 파일이거나 상대경로 |

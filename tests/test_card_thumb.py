@@ -79,6 +79,64 @@ class 실패해도글은산다(BaseTest):
         self.assertIn(ci.image.name, ci.card_url)
 
 
+class 실패하면_흔적을_안_남긴다(BaseTest):
+    """파일을 쓴 뒤 DB 저장이 터지는 구간을 막는다.
+
+    build_thumbnail 은 파일을 먼저 디스크에 쓰고 그다음 DB 에 적는다.
+    사이 구간에서 터지면(2026-12-02 의 database is locked 374건) 아무도
+    가리키지 않는 파일이 남는다. 재시도는 이름이 겹쳐서 뒤에 임의 문자를
+    붙여 새로 만들기 때문에, 먼저 쓴 파일은 영원히 안 쓰인다.
+    실제로 374장 18.4MB 가 그렇게 쌓였다.
+    """
+
+    def _thumbs(self):
+        d = os.path.join(settings.MEDIA_ROOT, 'coordinates', 'thumbs')
+        return set(os.listdir(d)) if os.path.isdir(d) else set()
+
+    def test_DB저장이_터지면_쓴_파일을_지운다(self):
+        from django.db import models as djm
+        from django.db.utils import OperationalError
+
+        c = self.make_coord()
+        ci = CoordinateImage.objects.create(coordinate=c, image=make_image(size=(1200, 800)))
+        ci.refresh_from_db()
+
+        # 한 번 지워서 '아직 작은 사진이 없는' 상태로 되돌린다
+        os.remove(os.path.join(settings.MEDIA_ROOT, ci.thumbnail.name))
+        CoordinateImage.objects.filter(pk=ci.pk).update(thumbnail='')
+        ci.refresh_from_db()
+        before = self._thumbs()
+
+        with mock.patch.object(djm.Model, 'save',
+                               side_effect=OperationalError('database is locked')):
+            ok = ci.build_thumbnail()
+
+        self.assertFalse(ok, '실패인데 성공이라고 했다')
+        self.assertEqual(
+            self._thumbs(), before,
+            '파일은 썼는데 DB 저장이 터졌다. 쓴 파일을 지워야 고아가 안 남는다.'
+        )
+        self.assertFalse(
+            ci.thumbnail,
+            'DB 에 안 적혔는데 thumbnail 칸이 채워져 있으면, 다음에 다시 '
+            '만들지도 않고 없는 파일을 가리켜 카드가 깨진다.'
+        )
+
+    def test_칸이_채워져_있고_파일이_없으면_카드가_안_깨진다(self):
+        """실제로 글 #35 #36 #37 이 이 상태였다. 원본으로 되돌아가야 한다."""
+        c = self.make_coord()
+        ci = CoordinateImage.objects.create(coordinate=c, image=make_image(size=(1200, 800)))
+        ci.refresh_from_db()
+        os.remove(os.path.join(settings.MEDIA_ROOT, ci.thumbnail.name))
+
+        url = ci.card_url
+        self.assertTrue(url, '카드에 걸 주소가 없다')
+        self.assertTrue(
+            os.path.exists(os.path.join(settings.MEDIA_ROOT, url.split('/media/')[-1])),
+            f'card_url 이 없는 파일을 가리킨다: {url}'
+        )
+
+
 class card_url(BaseTest):
     def test_작은_사진이_있으면_그걸_준다(self):
         c = self.make_coord()

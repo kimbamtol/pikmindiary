@@ -167,6 +167,30 @@ class 봇차단이진짜사람을막지않는다(TestCase):
             with self.subTest(이름):
                 self.assertTrue(any(r.search(ua) for r in 규칙), f'{이름} 이 안 막힌다')
 
+    # 우리가 직접 돌리는 감시 스크립트. 사이트가 열리는지 5분마다 확인하고
+    # 안 열리면 슬랙으로 알린다. Cloudflare 가 로봇 이름에 늦게 응답해서
+    # 일부러 브라우저 이름을 쓰는데, 그래서 이 차단 규칙의 사정권에 들어온다.
+    감시스크립트 = '/home/tori/hermes/bin/watch_host.py'
+
+    def test_우리_감시_스크립트가_안_막힌다(self):
+        """2026-12-02 에 이걸로 6시간 넘게 「사이트가 안 열려요」 가 잘못 나갔다.
+
+        차단한 쪽은 nginx 였고 알림은 「403」만 말해줬다. 사이트는 멀쩡했고
+        gunicorn 을 재시작해도 안 고쳐졌다. 규칙을 넓힐 때 제일 먼저 밟는
+        돌이 자기 발등이다.
+        """
+        if not os.path.exists(self.감시스크립트):
+            self.skipTest('감시 스크립트가 없는 환경이다')
+        m = re.search(r'^UA = "(.*)"', _read(self.감시스크립트), re.M)
+        self.assertIsNotNone(m, '감시 스크립트에서 UA 를 못 찾았다')
+        ua = m.group(1)
+        걸린것 = [r.pattern for r in self.규칙들() if r.search(ua)]
+        self.assertEqual(
+            걸린것, [],
+            f'감시 스크립트가 차단된다. 사이트가 멀쩡한데도 「안 열려요」 '
+            f'알림이 계속 나간다.\n  UA: {ua}\n  걸린 규칙: {걸린것}'
+        )
+
     def test_자기를_밝히는_봇은_건드리지_않는다(self):
         # 검색에 글이 걸려야 사람이 들어온다. 11/27 에 사이트맵을 고쳐서
         # 2,100여 개를 다시 색인시키는 중이라 더욱 막으면 안 된다.

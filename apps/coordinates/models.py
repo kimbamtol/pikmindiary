@@ -219,11 +219,21 @@ class CoordinateImage(models.Model):
 
         예전에 올라온 사진에는 작은 사진이 없을 수 있고, 만들다 실패할 수도
         있다. 그때 카드가 빈칸이 되면 안 되므로 반드시 원본으로 되돌아간다.
+
+        **칸이 채워져 있어도 파일이 있는지 확인한다.** 2026-12-02 에 글
+        #35 #36 #37 이 「칸은 채워졌는데 파일은 없는」 상태였고 카드가 깨져
+        보였다. 쓰는 쪽(build_thumbnail)도 고쳤지만, 파일이 지워지거나 일부만
+        복원되는 일은 바깥에서도 생긴다. 깨진 카드는 회원 눈에 바로 보인다.
+
+        비용은 카드 30장에 60µs 다(로컬 디스크 stat 30번). 렌더가 수십 ms
+        이므로 무시할 수 있다. 저장소를 원격으로 바꾸면 이 줄은 네트워크
+        호출이 되므로 그때 다시 생각해야 한다.
         """
         if self.thumbnail:
             try:
-                return self.thumbnail.url
-            except ValueError:
+                if self.thumbnail.storage.exists(self.thumbnail.name):
+                    return self.thumbnail.url
+            except (ValueError, OSError):
                 pass
         return self.image.url if self.image else ''
 
@@ -247,13 +257,26 @@ class CoordinateImage(models.Model):
         글은 올라가 있는 상태가 된다. 그래서 전부 삼킨다.
         """
         from apps.core.images import make_card_thumb
+        written = None
         try:
             thumb = make_card_thumb(self.image.path)
             if thumb:
+                # 이 줄에서 파일이 디스크에 먼저 쓰이고, 그다음 줄에서 DB 에 적힌다.
                 self.thumbnail.save(thumb.name, thumb, save=False)
+                written = self.thumbnail.name
                 super().save(update_fields=['thumbnail'])
                 return True
         except Exception as e:
+            # 파일은 썼는데 DB 저장이 터진 경우를 되돌린다. 안 되돌리면 아무도
+            # 가리키지 않는 파일이 남고, 재시도가 이름 뒤에 임의 문자를 붙여
+            # 새로 만들기 때문에 그 파일은 영원히 안 쓰인다. 2026-12-02 에
+            # 「database is locked」로 이렇게 374장(18.4MB)이 쌓였다.
+            if written:
+                try:
+                    self.thumbnail.storage.delete(written)
+                except Exception:
+                    pass
+                self.thumbnail = ''
             import logging
             logging.getLogger(__name__).warning(
                 '카드용 작은 사진 실패 (원본은 그대로 씀) pk=%s: %s', self.pk, e)
