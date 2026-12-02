@@ -178,6 +178,14 @@ IMAGE_ORIGINALS_ROOT = BASE_DIR / 'image_originals'
 IMAGE_MAX_PX = int(os.getenv('IMAGE_MAX_PX', '1280'))
 IMAGE_QUALITY = int(os.getenv('IMAGE_QUALITY', '82'))
 
+# 목록 카드에 쓰는 작은 사진.
+# 카드 칸을 실제로 재보니 제일 클 때가 271px 였고(PC 1920), 고해상도 화면까지
+# 쳐도 534px 면 충분했다(2026-12-02 측정). 원본 1023px 을 그대로 내보내면
+# 절반 이상이 그냥 버려진다. 560 이면 어느 화면에서도 눈에 보이는 손실이 없다.
+# 한 쪽에 카드가 24~30장이라 장당 70KB 를 아끼면 쪽당 2MB 가 줄어든다.
+CARD_THUMB_PX = int(os.getenv('CARD_THUMB_PX', '560'))
+CARD_THUMB_QUALITY = int(os.getenv('CARD_THUMB_QUALITY', '78'))
+
 # 프로필 사진은 이름 옆 동그라미로 쓰인다. 제일 크게 나오는 곳이 프로필 화면의
 # 160px 정도라 512 면 고해상도 화면에서도 남는다. 1280 으로 두면 장당 4배를 받는다.
 PROFILE_MAX_PX = int(os.getenv('PROFILE_MAX_PX', '512'))

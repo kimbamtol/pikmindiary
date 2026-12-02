@@ -75,7 +75,14 @@ def coordinate_list(request):
     page_number = min(max(page_number, 1), total_pages)  # 없는 쪽을 달라고 해도 끝 쪽을 준다
 
     offset = (page_number - 1) * PAGE_SIZE
-    first_page_items = list(queryset[offset:offset + PAGE_SIZE])
+    # 카드 하나가 coord.author 와 coord.images 를 둘 다 건드린다.
+    # 이게 없으면 카드마다 쿼리가 두 개씩 더 나간다 (한 쪽에 24~30장이라
+    # 쿼리 64개 중 48개가 이것이었다, 2026-12-02 측정).
+    # 템플릿에서 images.first 가 아니라 images.all|first 를 써야 prefetch 가 쓰인다.
+    first_page_items = list(
+        queryset.select_related('author').prefetch_related('images')
+        [offset:offset + PAGE_SIZE]
+    )
     has_next = total_count > offset + PAGE_SIZE
 
     # 카드 오른쪽 위 「?」가 쓸 값을 한 번에 붙인다 (쿼리 1개)

@@ -71,7 +71,10 @@ def my_posts(request):
 @login_required
 def my_bookmarks(request):
     """북마크한 글 목록"""
-    bookmarks = Bookmark.objects.filter(user=request.user).select_related('coordinate')
+    # 카드가 coordinate.images 와 coordinate.author 를 쓴다. 없으면 글마다 쿼리가 더 나간다.
+    bookmarks = (Bookmark.objects.filter(user=request.user)
+                 .select_related('coordinate', 'coordinate__author')
+                 .prefetch_related('coordinate__images'))
     
     # 승인된 글만 표시
     bookmarked_coordinates = [
@@ -213,7 +216,7 @@ def user_profile(request, user_id):
     approved_posts = Coordinate.objects.filter(
         author=user,
         status=Coordinate.Status.APPROVED
-    ).order_by('-created_at')
+    ).prefetch_related('images').order_by('-created_at')
 
     # 통계 계산 (실시간)
     from apps.interactions.models import Like

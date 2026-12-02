@@ -10,9 +10,15 @@ from django.contrib.sitemaps.views import sitemap
 from django.views.generic import TemplateView
 from apps.core.seo import sitemaps
 
-# 관리자 URL은 환경변수에서 읽어옴 (보안)
-ADMIN_URL = os.getenv('ADMIN_URL', 'secret-manage-8x7k2m')
-DJANGO_ADMIN_URL = os.getenv('DJANGO_ADMIN_URL', 'django-admin-9f3j1p')
+# 관리자 URL 은 .env 에서 읽는다.
+#
+# 아래 기본값은 일부러 쓸모없는 자리표시자다. 이 파일은 공개 저장소에
+# 올라가므로, 여기에 진짜 주소를 적어두면 저장소를 보는 누구나 관리자
+# 문이 어디인지 알게 된다. 2026-12-02 까지 실제로 그 상태였고, 같은 날
+# /.env 와 /.git 을 훑는 요청이 하루 900건 들어오는 것도 확인했다.
+# .env 를 안 읽으면 관리자 화면은 아무도 모르는 자리에 붙어 열리지 않는다.
+ADMIN_URL = os.getenv('ADMIN_URL', 'admin-url-not-configured')
+DJANGO_ADMIN_URL = os.getenv('DJANGO_ADMIN_URL', 'django-admin-not-configured')
 
 urlpatterns = [
     # Django Admin (기본 관리자)

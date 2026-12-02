@@ -15,11 +15,12 @@
             {% for item in page_obj %}
             <div class="pending-item card">
                 <div class="item-preview">
-                    {% if item.images.first %}
-                    <img src="{{ item.images.first.image.url }}" alt="{{ item.title }}">
+                    {% with im=item.images.all|first %}{% if im %}
+                    <img src="{{ im.card_url }}" alt="{{ item.title }}" loading="lazy" decoding="async">
                     {% else %}
                     <div class="no-image">🗺️</div>
                     {% endif %}
+                    {% endwith %}
                 </div>
                 <div class="item-content">
                     <h3>{{ item.title }}</h3>

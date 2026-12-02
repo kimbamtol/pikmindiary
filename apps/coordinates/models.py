@@ -194,6 +194,14 @@ class CoordinateImage(models.Model):
         _('이미지'),
         upload_to='coordinates/'
     )
+    # 목록 카드에 쓰는 작은 사진. 비어 있으면 원본을 그대로 쓴다(card_url 참고).
+    # 카드 칸은 아무리 커도 271px 인데 원본은 1023px 이라, 목록 한 쪽에서
+    # 쓸데없이 2MB 넘게 받아가고 있었다. 설정은 settings.CARD_THUMB_PX.
+    thumbnail = models.ImageField(
+        _('카드용 작은 사진'),
+        upload_to='coordinates/thumbs/',
+        blank=True, null=True
+    )
     order = models.PositiveSmallIntegerField(_('순서'), default=0)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -205,13 +213,51 @@ class CoordinateImage(models.Model):
     def __str__(self):
         return f"{self.coordinate.title} - 이미지 {self.order + 1}"
 
+    @property
+    def card_url(self):
+        """목록 카드에 걸 주소. 작은 사진이 없으면 원본으로 넘어간다.
+
+        예전에 올라온 사진에는 작은 사진이 없을 수 있고, 만들다 실패할 수도
+        있다. 그때 카드가 빈칸이 되면 안 되므로 반드시 원본으로 되돌아간다.
+        """
+        if self.thumbnail:
+            try:
+                return self.thumbnail.url
+            except ValueError:
+                pass
+        return self.image.url if self.image else ''
+
     def save(self, *args, **kwargs):
-        """저장 시 워터마크 적용"""
+        """저장 시 워터마크 적용, 그 뒤에 카드용 작은 사진"""
         super().save(*args, **kwargs)
 
         # 워터마크 적용
         if self.coordinate.watermark_enabled and self.image:
             self._apply_watermark()
+
+        # 작은 사진은 반드시 워터마크 **뒤에** 만든다.
+        # 먼저 만들면 카드에만 워터마크 없는 사진이 걸린다.
+        if self.image and not self.thumbnail:
+            self.build_thumbnail()
+
+    def build_thumbnail(self):
+        """카드용 작은 사진을 만들어 붙인다. 실패해도 글은 그대로 둔다.
+
+        여기서 터지면 사진은 이미 저장된 뒤라 사용자는 500 화면을 보는데
+        글은 올라가 있는 상태가 된다. 그래서 전부 삼킨다.
+        """
+        from apps.core.images import make_card_thumb
+        try:
+            thumb = make_card_thumb(self.image.path)
+            if thumb:
+                self.thumbnail.save(thumb.name, thumb, save=False)
+                super().save(update_fields=['thumbnail'])
+                return True
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(
+                '카드용 작은 사진 실패 (원본은 그대로 씀) pk=%s: %s', self.pk, e)
+        return False
 
     def _apply_watermark(self):
         """이미지에 워터마크 적용"""

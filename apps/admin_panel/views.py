@@ -51,7 +51,7 @@ def pending_list(request):
     """대기 글 목록"""
     queryset = Coordinate.objects.filter(
         status=Coordinate.Status.PENDING
-    ).order_by('-created_at')
+    ).select_related('author').prefetch_related('images').order_by('-created_at')
     
     paginator = Paginator(queryset, 20)
     page_number = request.GET.get('page')
@@ -245,7 +245,9 @@ def batch_post_management(request):
     query = request.GET.get('q', '')
     status_filter = request.GET.get('status', '')
     
-    queryset = Coordinate.objects.all().order_by('-created_at')
+    queryset = (Coordinate.objects.all()
+                .select_related('author').prefetch_related('images')
+                .order_by('-created_at'))
     
     if query:
         queryset = queryset.filter(title__icontains=query)
@@ -382,7 +384,7 @@ def change_list(request):
 
     reports = NerfReport.objects.select_related(
         'coordinate', 'coordinate__author'
-    ).order_by('-created_at')
+    ).prefetch_related('coordinate__images').order_by('-created_at')
 
     buckets = {}
     for r in reports:
@@ -437,7 +439,7 @@ def change_list(request):
             # 없어졌다는 표와 그 반대표를 나란히 둬야 운영자가 판단할 수 있다.
             'gone_n': b['counts'].get(NerfReport.ChangeKind.GONE, 0),
             'alive_n': b['counts'].get(NerfReport.ChangeKind.ALIVE, 0),
-            'first_image': b['coord'].images.first(),
+            'first_image': next(iter(b['coord'].images.all()), None),
         })
 
     if only == 'category':

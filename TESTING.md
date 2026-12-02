@@ -7,7 +7,7 @@
 
 | | 무엇 | 언제 | 시간 |
 |---|---|---|---|
-| **1겹** | 자동 테스트 345개 (`tests/`) | 코드를 고칠 때마다 | 90초 |
+| **1겹** | 자동 테스트 358개 (`tests/`) | 코드를 고칠 때마다 | 90초 |
 | **2겹** | 아래 사람 체크리스트 | 배포 전 | 5분 |
 
 ---
@@ -45,6 +45,7 @@ python manage.py test tests.test_upload -v 2   # 한 묶음만
 | `tests/test_seo.py` | 검색 엔진에 보이는 것 — **사이트맵이 안 잘림**, **쪽수 canonical 유지**, www 정규화, **사이트맵 N+1 방지** | 12 |
 | `tests/test_update_log.py` | 업데이트 내역 달 버튼 — **줄이 안 사라짐**, 최신이 앞, **고침 오탐 방지**, 버튼과 칸 이름표 짝 | 18 |
 | `tests/test_client_ip.py` | 방문자 IP 와 봇 차단 — **차단 우회 방지**, **진짜 방문자 오탐 방지**, 인증서 갱신 통로, 444 금지 | 13 |
+| `tests/test_card_thumb.py` | 목록 카드 사진 — **N+1 재발 방지**, 작은 사진 실패해도 글은 삶, 카드가 빈칸이 안 됨, lazy | 13 |
 
 공통 바탕은 `tests/base.py`에 있다. `make_user()`, `make_coord()`, `make_image()`로
 재료를 만들고, `login()`으로 로그인한다.
@@ -218,6 +219,8 @@ sudo tail -200 /var/log/nginx/access.log | awk '$9>=500'
 | 막은 주소에서 「사이트가 멈춰 있습니다」 | `return 444` 는 Cloudflare 가 원본 장애로 받아들여 워커가 안내 화면을 띄운다. **Cloudflare 뒤에서는 444 를 쓰지 않는다**. 404 를 쓴다 |
 | 두 달 뒤 갑자기 HTTPS 가 죽는다 | 점으로 시작하는 주소를 통째로 막아서 `/.well-known/` 인증 통로가 같이 막혔다. `(?!well-known)` 으로 뺀다 |
 | 멀쩡한 사람이 403 을 본다 | 봇 차단 정규식이 넓었다. 막기 전에 실제 기록에서 UA 를 세어보고, 통과해야 하는 UA 목록을 테스트로 박아둔다 |
+| 목록이 폰에서 무겁다 | 카드 칸은 271px 인데 원본 1023px 을 그대로 내보내고 있었다. `thumbnail` 을 따로 만들고 `card_url` 로 건다. 없으면 원본으로 되돌아간다 |
+| 글이 늘수록 목록이 느려진다 | 템플릿의 `images.first` 는 prefetch 를 무시하고 카드마다 쿼리를 새로 쏜다. `images.all|first` 를 쓰고 뷰에서 `select_related('author').prefetch_related('images')` |
 | 워커가 조용히 멈춘다 | 무료 Workers 는 하루 10만 요청이면 오류 1027 로 선다. Fail open 이라 사이트는 멀쩡해서 **알아차릴 방법이 없다**. Metrics 로 확인한다 |
 | 근처 글이 느리다 | 위·경도 네모 인덱스(`status, latitude, longitude`)가 빠지면 전체를 훑는다 |
 | 지도가 사진 수백 장을 받는다 | 목록 `<img>` 에 `loading="lazy"` 가 없거나 개수 상한이 빠졌다. 세계 지도에서는 "보이는 것" 이 전부다 |

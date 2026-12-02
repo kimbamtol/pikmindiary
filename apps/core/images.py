@@ -121,6 +121,51 @@ def stem_of(name):
     return os.path.splitext(os.path.basename(name or ''))[0]
 
 
+def make_card_thumb(src, *, max_px=None, quality=None):
+    """목록 카드에 쓸 작은 사진을 만든다.
+
+    src 는 파일 경로이거나 열린 파일이다. 돌려주는 것은 ContentFile 이고,
+    만들 수 없으면 None 이다 (호출한 쪽은 원본 사진으로 넘어가면 된다).
+
+    워터마크가 찍힌 **뒤에** 만들어야 한다. 먼저 만들면 카드에만 워터마크가
+    빠진 사진이 걸린다.
+    """
+    max_px = max_px or getattr(settings, 'CARD_THUMB_PX', 560)
+    quality = quality or getattr(settings, 'CARD_THUMB_QUALITY', 78)
+    try:
+        img = Image.open(src)
+        img.load()
+        img = ImageOps.exif_transpose(img) or img
+
+        # 이미 카드만 한 사진은 건드리지 않는다. 다시 압축해봐야 화질만 깎이고
+        # 오히려 커질 수도 있다. card_url 이 원본으로 넘어간다.
+        if img.width <= max_px:
+            return None
+        if img.mode not in ('RGB', 'L'):
+            # 카드 사진은 늘 JPEG 다. JPEG 는 알파를 못 담는다.
+            # 비치는 PNG 는 흰 바탕에 올려야 검게 나오지 않는다.
+            if img.mode in ('RGBA', 'LA', 'P'):
+                img = img.convert('RGBA')
+                bg = Image.new('RGB', img.size, (255, 255, 255))
+                bg.paste(img, mask=img.split()[-1])
+                img = bg
+            else:
+                img = img.convert('RGB')
+        # 긴 변이 아니라 **가로**를 기준으로 줄인다.
+        # 카드는 object-fit:cover 로 잘라 쓰기 때문에 세로로 긴 사진이라도
+        # 화면에 깔리는 것은 가로 폭이다. 긴 변을 맞추면 세로로 긴 사진의
+        # 가로가 423px 까지 내려가서 카드에서 흐릿해진다 (2026-12-02 확인).
+        ratio = max_px / img.width
+        img = img.resize((max_px, max(1, round(img.height * ratio))), Image.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, 'JPEG', quality=quality, optimize=True, progressive=True)
+        name = os.path.basename(getattr(src, 'name', str(src)))
+        return ContentFile(buf.getvalue(), name=os.path.splitext(name)[0] + '.jpg')
+    except Exception as e:
+        logger.warning('카드 사진 만들기 실패: %s (%s)', src, e)
+        return None
+
+
 def prepare_upload(f, *, max_px=None, quality=None, prefer_jpeg=False):
     """업로드 파일을 검사하고 필요하면 바꿔서 돌려준다.
 

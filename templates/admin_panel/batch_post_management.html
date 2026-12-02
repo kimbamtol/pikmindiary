@@ -44,11 +44,12 @@
                             data-author-name="{{ coord.author.nickname|default:'비회원' }}">
                     </div>
                     <div class="post-image">
-                        {% if coord.images.first %}
-                        <img src="{{ coord.images.first.image.url }}" alt="">
+                        {% with im=coord.images.all|first %}{% if im %}
+                        <img src="{{ im.card_url }}" alt="" loading="lazy" decoding="async">
                         {% else %}
                         <div class="no-image">📷</div>
                         {% endif %}
+                        {% endwith %}
                     </div>
                     <div class="post-info">
                         <div class="post-title">{{ coord.title|truncatechars:20 }}</div>

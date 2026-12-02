@@ -1122,7 +1122,10 @@
             // 지도 초기화
             pickerMap = L.map('mapPickerContainer').setView([lat, lng], 16);
 
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            // OSM 타일은 서브도메인 없이 tile.openstreetmap.org 하나로 받는다.
+            // 예전 {s} 방식(a/b/c.tile...)은 HTTP/1 시절 연결 수를 늘리려던 것이고,
+            // 지금은 HTTP/2 라 오히려 연결만 세 배로 늘린다. OSM 도 단일 주소를 권한다.
+            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '&copy; OpenStreetMap contributors',
                 referrerPolicy: 'strict-origin-when-cross-origin'
             }).addTo(pickerMap);

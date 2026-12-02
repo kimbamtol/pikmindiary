@@ -41,7 +41,7 @@
                 <div class="chg-main">
                     {% if row.first_image %}
                     <a href="{% url 'coordinates:detail' pk=row.coord.pk %}" target="_blank" class="chg-thumb">
-                        <img src="{{ row.first_image.image.url }}" alt="">
+                        <img src="{{ row.first_image.card_url }}" alt="" loading="lazy" decoding="async">
                     </a>
                     {% else %}
                     <div class="chg-thumb chg-thumb-empty">사진 없음</div>

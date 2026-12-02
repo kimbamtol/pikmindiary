@@ -45,11 +45,12 @@
             <article class="card coord-card">
                 <a href="{% url 'coordinates:detail' pk=coord.pk %}">
                     <div class="coord-card-image">
-                        {% if coord.images.first %}
-                        <img src="{{ coord.images.first.image.url }}" alt="{{ coord.title }}">
+                        {% with im=coord.images.all|first %}{% if im %}
+                        <img src="{{ im.card_url }}" alt="{{ coord.title }}" loading="lazy" decoding="async">
                         {% else %}
                         <div class="coord-card-placeholder">🗺️</div>
                         {% endif %}
+                        {% endwith %}
                     </div>
                     <div class="coord-card-content">
                         <h3 class="coord-card-title">{{ coord.title }}</h3>
