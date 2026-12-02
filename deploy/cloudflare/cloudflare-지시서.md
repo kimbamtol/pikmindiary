@@ -149,8 +149,24 @@ Cloudflare 는 새로 만든 워커의 로그 수집을 **기본으로 켜 두�
 
 ### 하는 법
 
-워커 상세 → **Domains** 탭 → **+ Add Route** 로 아래 네 개를 추가한다.
-Zone 은 전부 **pikmindiary.com**.
+⚠️ **워커 안에서 여는 「Add Route」 로는 할 수 없다.** 그 화면은 무조건
+지금 보고 있는 워커를 붙이고, 워커를 고르는 칸 자체가 없다.
+Route 칸이 `*.pikmindiary.com/*` 로 자동으로 채워지는 것도 함정이다
+(2026-12-02 에 여기서 한 번 헛걸음했다).
+
+**존(zone) 쪽으로 가야 한다.**
+
+```
+왼쪽 메뉴에서 pikmindiary.com (존) 선택
+  → Workers Routes
+  → Add route
+```
+
+여기에는 **Worker 를 고르는 드롭다운**이 있고 그 안에 `None` 이 있다.
+메뉴 이름이 화면과 다르면 "존 안에 있는 Workers 관련 항목" 을 찾으면 된다.
+핵심은 워커 안이 아니라 **존 안** 이라는 점이다.
+
+아래 네 개를 추가한다.
 
 ```
 pikmindiary.com/media/*
@@ -160,6 +176,7 @@ www.pikmindiary.com/static/*
 ```
 
 ⚠️ **네 개 모두 Worker 를 `None` 으로 둔다.** 워커를 고르면 안 된다.
+`None` 선택지가 안 보이면 존이 아니라 워커 쪽 화면에 있는 것이다.
 워커가 없는 Route 는 "이 경로는 워커를 건너뛴다" 는 뜻이고,
 더 구체적인 Route 가 넓은 Route(`pikmindiary.com/*`)를 이긴다.
 
