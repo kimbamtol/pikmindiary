@@ -307,9 +307,13 @@ def coordinate_detail(request, pk):
         ).first() if key else None
     my_nerf = mine is not None
 
+    # 방금 올린 글을 보고 있는 건지 확인한다. pop 이라 새로고침하면 사라진다.
+    just_created = request.session.pop('just_created_pk', None) == coordinate.pk
+
     context = {
         'coordinate': coordinate,
         'images': coordinate.images.all(),
+        'just_created': just_created,
         'user_liked': user_liked,
         'user_bookmarked': user_bookmarked,
         'comments': comments,
@@ -523,6 +527,10 @@ def coordinate_create(request):
             update_user_ranking(author)
 
         messages.success(request, _('좌표가 등록되었습니다.'))
+        # 방금 올렸다는 표시를 한 번만 남긴다. 상세 화면이 이걸 보고
+        # 「이어서 또 올리기」 버튼을 띄운다. 주소에 ?new=1 을 붙이지 않는 이유는
+        # 그 주소가 그대로 공유되면 남이 열어도 버튼이 보이기 때문이다.
+        request.session['just_created_pk'] = coordinate.pk
         return redirect('coordinates:detail', pk=coordinate.pk)
     
     context = {

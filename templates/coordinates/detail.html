@@ -10,6 +10,18 @@
         <!-- 뒤로가기 -->
         <a href="{% url 'coordinates:list' %}" class="back-link" onclick="if(/\/coordinates\/(\?|$)/.test(document.referrer)){history.back();return false;}">← 목록으로</a>
 
+        {% comment %}
+        방금 올린 직후에만 보인다 (views 의 just_created). 엽서작은 한 자리에서
+        여러 장이 나오는 일이 많은데, 올린 뒤 돌아갈 길이 「목록으로」뿐이라
+        뒤로가기를 눌러 쓰던 화면으로 되돌아가는 분들이 있었다. 건의 #15, #16.
+        {% endcomment %}
+        {% if just_created %}
+        <div class="posted-again">
+            <span class="posted-again-text">✅ 올라갔습니다. 같은 자리에 더 있으면 이어서 올리세요.</span>
+            <a href="{% url 'coordinates:create' %}" class="posted-again-btn">✏️ 이어서 또 올리기</a>
+        </div>
+        {% endif %}
+
         <!-- 메인 카드 -->
         <div class="detail-card">
             <!-- 이미지 갤러리 -->
@@ -435,6 +447,53 @@
         border-radius: var(--radius-xl);
         overflow: hidden;
         box-shadow: var(--shadow-md);
+    }
+
+    /* 방금 올린 직후에만 뜨는 줄 (건의 #15). 색은 변수로만 써서
+       수첩 디자인과 기존 디자인 양쪽에서 같이 바뀐다. */
+    .posted-again {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--spacing-sm);
+        margin-bottom: var(--spacing-md);
+        padding: var(--spacing-sm) var(--spacing-md);
+        background: var(--primary-light);
+        border-radius: var(--radius-lg);
+    }
+
+    .posted-again-text {
+        font-size: 0.9rem;
+        color: var(--text-primary);
+    }
+
+    .posted-again-btn {
+        flex-shrink: 0;
+        padding: 8px 14px;
+        border-radius: var(--radius-md);
+        background: var(--primary);
+        color: #fff;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+    }
+
+    .posted-again-btn:hover {
+        background: var(--primary-dark);
+        color: #fff;
+    }
+
+    @media (max-width: 480px) {
+        .posted-again {
+            justify-content: center;
+            text-align: center;
+        }
+        .posted-again-btn {
+            width: 100%;
+            text-align: center;
+        }
     }
 
     .detail-images {

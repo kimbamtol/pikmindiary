@@ -138,3 +138,89 @@ class EditDeleteTest(BaseTest):
         self.login(self.make_user(nickname='남'))
         self.client.post(reverse('coordinates:delete', args=[coord.pk]))
         self.assertTrue(Coordinate.objects.filter(pk=coord.pk).exists())
+
+
+class 이어서또올리기(BaseTest):
+    """건의 #15, #16 - 올린 뒤 연속으로 올리는 길
+
+    엽서작은 한 자리에서 여러 장이 나온다. 그런데 올린 뒤 돌아갈 길이
+    「목록으로」뿐이라, 뒤로가기를 눌러 쓰던 화면으로 되돌아가는 분들이 있었다.
+    브라우저가 방금 올린 내용을 그대로 되살려주는 탓에 같은 글이 두 번
+    올라가거나, 한 칸씩 지우고 다시 쓰게 됐다.
+
+    그래서 두 가지를 둔다. 올린 직후 상세 화면의 「이어서 또 올리기」 버튼과,
+    뒤로가기로 돌아왔을 때 쓰던 칸을 비우는 장치다.
+
+    버튼은 **방금 올린 사람에게만** 보여야 한다. 주소에 표시를 붙이면 그 주소를
+    공유했을 때 남에게도 보이므로 세션에 한 번만 남긴다.
+    """
+
+    def post_data(self, **kw):
+        data = {
+            'title': '버섯 좌표',
+            'latitude': '35.123456',
+            'longitude': '129.123456',
+            'category': Coordinate.Category.MUSHROOM,
+        }
+        data.update(kw)
+        return data
+
+    def test_올린_직후에는_버튼이_보인다(self):
+        self.login(self.make_user(nickname='올린사람'))
+        res = self.client.post(reverse('coordinates:create'), self.post_data())
+        coord = Coordinate.objects.get(title='버섯 좌표')
+
+        detail = self.client.get(res.url)
+        self.assertContains(detail, '이어서 또 올리기')
+        self.assertContains(detail, reverse('coordinates:create'))
+        self.assertEqual(detail.context['just_created'], True)
+        self.assertEqual(coord.pk, detail.context['coordinate'].pk)
+
+    def test_새로고침하면_사라진다(self):
+        self.login(self.make_user(nickname='올린사람'))
+        res = self.client.post(reverse('coordinates:create'), self.post_data())
+
+        self.client.get(res.url)                    # 한 번 봤다
+        again = self.client.get(res.url)            # 새로고침
+        self.assertNotContains(again, '이어서 또 올리기')
+        self.assertEqual(again.context['just_created'], False)
+
+    def test_남의_글을_열면_안_보인다(self):
+        """주소를 공유했을 때 남의 화면에 뜨면 안 된다."""
+        self.login(self.make_user(nickname='올린사람'))
+        res = self.client.post(reverse('coordinates:create'), self.post_data())
+
+        self.client.logout()
+        남 = self.client.get(res.url)
+        self.assertNotContains(남, '이어서 또 올리기')
+
+    def test_그냥_글을_열면_안_보인다(self):
+        coord = self.make_coord(author=self.make_user(nickname='주인'))
+        res = self.client.get(reverse('coordinates:detail', args=[coord.pk]))
+        self.assertNotContains(res, '이어서 또 올리기')
+        self.assertEqual(res.context['just_created'], False)
+
+    def test_뒤로가기로_오면_쓰던_칸을_비운다(self):
+        """글 쓰는 화면에 비우는 장치가 들어 있는지 본다.
+
+        뒤로가기 자체는 브라우저가 하는 일이라 테스트 클라이언트로는 못 누른다.
+        장치가 빠지지 않았는지만 지킨다.
+        """
+        res = self.client.get(reverse('coordinates:create'))
+        html = res.content.decode()
+        self.assertIn('coordFormSubmitted', html)
+        self.assertIn('pageshow', html)
+        self.assertIn('e.persisted', html,
+                      '되살아난 화면일 때만 비워야 한다. 그냥 비우면 '
+                      '쓰다가 다른 데 다녀온 사람의 글이 날아간다.')
+
+    def test_닉네임과_비밀번호는_안_지운다(self):
+        """비회원이 연속으로 올릴 때 매번 다시 넣게 하면 안 된다."""
+        res = self.client.get(reverse('coordinates:create'))
+        html = res.content.decode()
+        start = html.index('coordFormSubmitted')
+        장치 = html[start:start + 1600]
+        for 칸 in ('title', 'latitude', 'longitude'):
+            self.assertIn("'%s'" % 칸, 장치, '%s 는 비워야 한다' % 칸)
+        for 칸 in ('guest_nickname', 'guest_password', 'watermark_name'):
+            self.assertNotIn("'%s'" % 칸, 장치, '%s 는 남겨둬야 한다' % 칸)

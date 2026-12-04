@@ -792,6 +792,51 @@
         }
     }
 
+    /* 올린 뒤 뒤로가기로 돌아왔을 때 쓰던 내용을 비운다. (건의 #15)
+       엽서작은 한 자리에서 여러 장이 나오니 연속으로 올리는데, 뒤로가기로 오면
+       브라우저가 방금 올린 내용을 그대로 되살려서 같은 글을 두 번 올리거나
+       지우고 다시 쓰게 됐다.
+
+       비우는 건 「보낸 적이 있는 화면으로 되돌아왔을 때」뿐이다. 쓰다가 다른 데
+       다녀온 경우에는 절대 안 지운다. 그래서 화면을 새로 열 때마다 표시를 먼저
+       지우고(이 스크립트는 되살아날 때는 다시 안 돌아간다), 보낼 때만 남긴다.
+
+       닉네임, 비밀번호, 분류, 워터마크는 남겨둔다. 다음 장에도 그대로 쓰는
+       칸이라 지우면 매번 다시 넣어야 한다. */
+    (function () {
+        var KEY = 'coordFormSubmitted';
+        var form = document.querySelector('form.coord-form');
+        if (!form) return;
+
+        try { sessionStorage.removeItem(KEY); } catch (e) { }
+
+        form.addEventListener('submit', function () {
+            try { sessionStorage.setItem(KEY, '1'); } catch (e) { }
+        });
+
+        window.addEventListener('pageshow', function (e) {
+            if (!e.persisted) return;   // 새로 읽은 화면이면 비울 게 없다
+            var sent = null;
+            try {
+                sent = sessionStorage.getItem(KEY);
+                sessionStorage.removeItem(KEY);
+            } catch (err) { }
+            if (!sent) return;
+
+            ['title', 'postcard_name', 'latitude', 'longitude', 'description'].forEach(function (n) {
+                var el = form.querySelector('[name="' + n + '"]');
+                if (el) el.value = '';
+            });
+
+            var files = document.getElementById('images');
+            if (files) files.value = '';
+            var preview = document.getElementById('image-preview');
+            if (preview) preview.innerHTML = '';
+            var nearby = document.getElementById('nearbyBox');
+            if (nearby) nearby.hidden = true;
+        });
+    })();
+
     document.addEventListener('DOMContentLoaded', function () {
         const latInput = document.querySelector('input[name="latitude"]');
         const lngInput = document.querySelector('input[name="longitude"]');
