@@ -7,7 +7,7 @@
 
 | | 무엇 | 언제 | 시간 |
 |---|---|---|---|
-| **1겹** | 자동 테스트 375개 (`tests/`) | 코드를 고칠 때마다 | 96초 |
+| **1겹** | 자동 테스트 386개 (`tests/`) | 코드를 고칠 때마다 | 107초 |
 | **2겹** | 아래 사람 체크리스트 | 배포 전 | 5분 |
 
 ---
@@ -33,6 +33,7 @@ python manage.py test tests.test_upload -v 2   # 한 묶음만
 | `tests/test_brag.py` | 자랑 게시판, 주 단위 묶기, 주간 1위 | 11 |
 | `tests/test_nerf.py` | 엽서 바뀜 제보, 기준 인원·기간, **한 번 붙은 표시는 안 꺼짐** | 15 |
 | `tests/test_change_reports.py` | 무엇이 달라졌나 선택, 운영자 확인·분류 수정 | 19 |
+| `tests/test_reports.py` | 신고 처리 세 가지(숨김·그대로 닫기·기각), **숨김은 지움이 아니다**, 권한 | 11 |
 | `tests/test_admin_mail.py` | 제보·신고 운영자 메일, 메일이 터져도 저장되는지 | 11 |
 | `tests/test_display.py` | 디자인 토글, 보기 밀도 저장 | 9 |
 | `tests/test_errors.py` | 잘못된 좌표·제목으로 글을 넣어도 500이 안 난다 | 12 |
@@ -213,6 +214,7 @@ sudo tail -200 /var/log/nginx/access.log | awk '$9>=500'
 | **사이트가 안 열린다고 알림이 오는데 멀쩡함** | nginx 봇 차단이 우리 감시 스크립트(`hermes/bin/watch_host.py`)를 403 으로 막았다. 알림은 「403」만 말해주고 gunicorn 재시작으로는 안 고쳐진다. **`sudo awk '$9==403' /var/log/nginx/access.log` 를 먼저 본다.** 403 은 nginx 가 내므로 gunicorn 로그에는 안 찍힌다 |
 | 카드 사진 몇 장만 깨져 보임 | `thumbnail` 칸은 채워졌는데 파일이 없는 상태. 2026-12-02 에 3장. 지금은 `card_url` 이 파일 유무를 확인해 원본으로 넘긴다 |
 | `media/coordinates/thumbs` 가 DB 보다 많음 | 작은 사진을 쓴 뒤 DB 저장이 터져서 생긴 고아 파일. 374장 18.4MB 가 그렇게 쌓였다 |
+| **대기 줄이 몇 달씩 안 줄어든다** | 버튼이 하는 일과 운영자가 하려는 일이 안 맞는 것부터 본다. 신고 처리가 「글 숨김」과 「기각」 둘뿐이라, 맞는 신고인데 글은 둬야 하는 3건이 10개월을 기다렸다. 화면이 안 열리는 게 아니라 **누를 게 없어서** 쌓인다 |
 | 화면에 없는 문구를 `assertNotContains` 가 찾았다고 한다 | **CSS 주석과 `{% comment %}` 도 응답 본문에 실려 나간다.** 2026-12-04 에 `.posted-again` 주석에 버튼 문구를 그대로 써서 3개가 헛걸렸다. 주석에는 화면 문구를 그대로 쓰지 않는다 |
 | 옆 글을 가린다 | grid에 `minmax(0,1fr)`과 `min-width:0`이 빠졌다 |
 | `hidden`인데 보인다 | CSS `display`가 이긴다. `[hidden]{display:none!important}` |

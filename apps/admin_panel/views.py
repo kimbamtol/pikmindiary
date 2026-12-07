@@ -132,33 +132,50 @@ def report_list(request):
 
 @staff_member_required
 def resolve_report(request, pk):
-    """신고 처리"""
+    """신고 처리
+
+    조치가 세 가지다. 두 가지(숨김/기각)뿐이던 때는 「신고는 맞는데 글을 지울
+    일은 아닌」 건들이 어느 버튼에도 맞지 않아서 그냥 쌓였다. 2026-12-07 에
+    대기 4건 중 3건이 그런 것이었고, 가장 오래된 건 10개월째였다.
+
+      resolve  신고를 받아들이고 글을 숨긴다 (지우는 게 아니라 REJECTED 다)
+      close    신고는 처리됨으로 닫고 글은 그대로 둔다
+      dismiss  신고가 틀렸다고 기각한다
+    """
     report = get_object_or_404(Report, pk=pk)
-    
+
     if request.method == 'POST':
         action = request.POST.get('action')
-        admin_note = request.POST.get('admin_note', '')
-        
-        report.admin_note = admin_note
+
+        report.admin_note = request.POST.get('admin_note', '')
         report.resolved_by = request.user
         report.resolved_at = timezone.now()
-        
+
         if action == 'resolve':
             report.status = Report.Status.RESOLVED
-            # 신고 대상 삭제 처리
-            if report.coordinate:
-                report.coordinate.status = Coordinate.Status.REJECTED
-                report.coordinate.save()
-            elif report.comment:
+            # 글은 지우지 않고 숨긴다. REJECTED 는 목록에서 빠지고 작성자와
+            # 운영자에게만 보이므로 되돌릴 수 있다.
+            # update() 로 상태만 바꾼다. 통째로 save() 하면 번역 캐시 무효화와
+            # 지역 재감지 신호가 같이 깨어나는데, 상태 한 칸 바꾸는 일에
+            # 그게 따라붙을 이유가 없다.
+            if report.coordinate_id:
+                Coordinate.objects.filter(pk=report.coordinate_id).update(
+                    status=Coordinate.Status.REJECTED
+                )
+            elif report.comment_id:
                 report.comment.is_deleted = True
                 report.comment.content = '삭제된 댓글입니다.'
-                report.comment.save()
+                report.comment.save(update_fields=['is_deleted', 'content'])
+            messages.success(request, '신고를 받아들이고 대상을 숨겼습니다.')
+        elif action == 'close':
+            report.status = Report.Status.RESOLVED
+            messages.success(request, '신고를 닫았습니다. 글은 그대로 뒀습니다.')
         else:
             report.status = Report.Status.DISMISSED
-        
+            messages.success(request, '신고를 기각했습니다.')
+
         report.save()
-        messages.success(request, '신고가 처리되었습니다.')
-    
+
     return redirect('admin_panel:report_list')
 
 
