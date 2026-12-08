@@ -141,6 +141,10 @@ def resolve_report(request, pk):
       resolve  신고를 받아들이고 글을 숨긴다 (지우는 게 아니라 REJECTED 다)
       close    신고는 처리됨으로 닫고 글은 그대로 둔다
       dismiss  신고가 틀렸다고 기각한다
+      note     아직 결정하지 않았다. 메모만 남기고 대기로 둔다
+
+    note 가 필요한 이유: 신고자에게 되물어보고 답을 기다리는 동안 대기 줄에
+    그냥 남아 있으면, 손도 안 댄 건과 구별이 안 돼서 또 잊힌다.
     """
     report = get_object_or_404(Report, pk=pk)
 
@@ -148,6 +152,13 @@ def resolve_report(request, pk):
         action = request.POST.get('action')
 
         report.admin_note = request.POST.get('admin_note', '')
+
+        if action == 'note':
+            # 대기 그대로 둔다. 처리자/처리일도 적지 않는다. 아직 처리가 아니다.
+            report.save(update_fields=['admin_note'])
+            messages.success(request, '메모를 남겼습니다. 신고는 대기로 둡니다.')
+            return redirect('admin_panel:report_list')
+
         report.resolved_by = request.user
         report.resolved_at = timezone.now()
 

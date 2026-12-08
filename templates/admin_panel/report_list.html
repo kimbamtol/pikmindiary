@@ -55,10 +55,13 @@
 
                 {% if report.status == 'PENDING' %}
                 <div class="report-actions">
+                    {% if report.admin_note %}
+                    <p class="report-progress">📝 {{ report.admin_note }}</p>
+                    {% endif %}
                     <form action="{% url 'admin_panel:resolve_report' pk=report.pk %}" method="post"
                         class="action-form">
                         {% csrf_token %}
-                        <textarea name="admin_note" placeholder="관리자 메모 (선택)" class="form-control"></textarea>
+                        <textarea name="admin_note" placeholder="관리자 메모 (선택)" class="form-control">{{ report.admin_note }}</textarea>
                         {% comment %}
                         조치가 셋이다. 숨김/기각 두 가지뿐이던 때는 「신고는 맞는데
                         글을 지울 일은 아닌」 건들이 어느 버튼에도 맞지 않아서
@@ -73,6 +76,9 @@
                             </button>
                             <button type="submit" name="action" value="dismiss" class="btn btn-outline">
                                 신고 기각
+                            </button>
+                            <button type="submit" name="action" value="note" class="btn btn-outline">
+                                메모만 남기고 대기
                             </button>
                         </div>
                         <p class="action-hint">
@@ -206,6 +212,15 @@
         display: flex;
         flex-wrap: wrap;
         gap: var(--spacing-md);
+    }
+
+    .report-progress {
+        margin-bottom: var(--spacing-md);
+        padding: var(--spacing-sm);
+        background: var(--primary-light);
+        border-radius: var(--radius-sm);
+        font-size: 0.9rem;
+        line-height: 1.5;
     }
 
     .action-hint {

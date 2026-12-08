@@ -90,6 +90,29 @@ class 신고처리(BaseTest):
         self.assertEqual(self.report.status, Report.Status.RESOLVED)
         self.assertEqual(두번째.status, Report.Status.DISMISSED)
 
+    def test_메모만_남기면_대기_그대로다(self):
+        """신고자에게 되물어보고 답을 기다리는 동안 쓴다.
+
+        이게 없으면 「물어보고 기다리는 중」이 손도 안 댄 건과 구별이 안 돼서
+        또 잊힌다. 실제로 10개월 묵은 건이 그랬다.
+        """
+        self.누른다('note', admin_note='신고자에게 무슨 권리인지 물어봤다. 답 기다리는 중')
+
+        self.report.refresh_from_db()
+        self.coord.refresh_from_db()
+        self.assertEqual(self.report.status, Report.Status.PENDING)
+        self.assertEqual(self.report.admin_note, '신고자에게 무슨 권리인지 물어봤다. 답 기다리는 중')
+        self.assertIsNone(self.report.resolved_at, '아직 처리한 게 아니다')
+        self.assertIsNone(self.report.resolved_by)
+        self.assertEqual(self.coord.status, Coordinate.Status.APPROVED)
+
+    def test_대기_중인_메모가_화면에_보인다(self):
+        self.누른다('note', admin_note='신고자에게 물어봤다')
+
+        html = self.client.get(reverse('admin_panel:report_list')).content.decode()
+        self.assertIn('신고자에게 물어봤다', html,
+                      '안 보이면 남긴 의미가 없다. 또 잊힌다')
+
     # ---------- 숨김은 지움이 아니다 ----------
 
     def test_숨긴_글은_작성자에게는_보인다(self):
