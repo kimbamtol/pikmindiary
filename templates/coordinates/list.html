@@ -107,41 +107,45 @@
                         </select>
                     </div>
                 </form>
-            </div>
 
-            {% comment %}
-            보기 싫은 말을 각자 적어두는 줄. 회원만 쓴다 (쿠키로 하면 공용 PC 에
-            남의 설정이 남는다). 건의 #24, #31 에서 나온 기능이다.
-            적어 넣은 말이 지금 몇 건에 걸리는지 그 자리에서 알려준다.
-            {% endcomment %}
-            {% if user.is_authenticated %}
-            <div class="hide-bar">
-                <span class="hide-title">가릴 말</span>
-                <span class="hide-chips" id="hideChips">
-                    {% for w in hidden_words %}
-                    <span class="hide-chip" data-word="{{ w }}">{{ w }}<button type="button"
-                            class="hide-x" aria-label="{{ w }} 지우기">✕</button></span>
-                    {% endfor %}
-                </span>
-                <input type="text" id="hideInput" class="hide-input"
-                    maxlength="{{ hidden_word_maxlen }}"
-                    placeholder="적어 넣으면 목록과 지도에서 가립니다"
-                    aria-label="가릴 말 적기">
-                <span class="hide-msg" id="hideMsg" role="status"></span>
-            </div>
-            {% endif %}
+                {% comment %}
+                보기 싫은 말을 각자 적어두는 줄. 회원만 쓴다 (쿠키로 하면 공용 PC 에
+                남의 설정이 남는다). 건의 #24, #31 에서 나온 기능이다.
 
-            {% if hidden_count %}
-            <div class="hide-note">
-                가린 말 때문에 {{ hidden_count }}개가 빠져 있습니다.
-                <a href="?{{ qs_no_hidden }}show_hidden=1">이번엔 다 보기</a>
+                검색 카드 안에 넣는다. 띠를 따로 만들면 안 쓰는 사람에게도 두 줄을
+                먹고, 바탕색이 수첩 디자인의 종이색과 같아서 상자가 안 보인다.
+
+                여닫는 건 숨긴 체크상자로 한다. 자바스크립트가 막히거나 늦게 떠도
+                칸은 열린다. 저장은 어차피 자바스크립트가 한다.
+                {% endcomment %}
+                {% if user.is_authenticated %}
+                <div class="hide-bar">
+                    <input type="checkbox" id="hideOpen" class="hide-open">
+                    <label for="hideOpen" class="hide-toggle">가릴 말</label>
+
+                    <span class="hide-chips" id="hideChips">
+                        {% for w in hidden_words %}
+                        <span class="hide-chip" data-word="{{ w }}">{{ w }}<button type="button"
+                                class="hide-x" aria-label="{{ w }} 지우기">✕</button></span>
+                        {% endfor %}
+                    </span>
+
+                    <input type="text" id="hideInput" class="hide-input"
+                        maxlength="{{ hidden_word_maxlen }}"
+                        placeholder="가릴 말"
+                        aria-label="가릴 말 적기">
+
+                    {% if hidden_count %}
+                    <span class="hide-note">{{ hidden_count }}개 빠짐<a
+                            href="?{{ qs_no_hidden }}show_hidden=1">다 보기</a></span>
+                    {% elif show_hidden and hidden_words %}
+                    <span class="hide-note">다 보는 중<a href="?{{ qs_no_hidden }}">다시 가리기</a></span>
+                    {% endif %}
+
+                    <span class="hide-msg" id="hideMsg" role="status"></span>
+                </div>
+                {% endif %}
             </div>
-            {% elif show_hidden and hidden_words %}
-            <div class="hide-note">
-                지금은 가린 말을 무시하고 다 보여주고 있습니다.
-                <a href="?{{ qs_no_hidden }}">다시 가리기</a>
-            </div>
-            {% endif %}
 
             <!-- 좌표 목록 -->
             <div class="density-bar" data-density="{{ list_density }}" data-density-target>
@@ -274,24 +278,67 @@
         color: #FF9B8E;
     }
 
-    /* 각자 보기 싫은 말을 적어두는 줄. 색은 변수로만 써서 수첩 디자인과
-       기존 디자인 양쪽에서 같이 바뀐다. */
+    /* 가릴 말. 검색 카드의 맨 아랫줄에 얇은 선 하나로 붙인다.
+       띠를 따로 만들지 않는 이유: 안 쓰는 사람에게도 두 줄을 먹고,
+       --bg-secondary 가 수첩 디자인의 종이색과 거의 같아서 상자가 안 보인다.
+       색은 변수로만 써서 수첩과 기존 양쪽에서 같이 바뀐다. */
     .hide-bar {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: var(--spacing-sm);
-        margin-bottom: var(--spacing-md);
-        padding: var(--spacing-sm) var(--spacing-md);
-        background: var(--bg-secondary);
-        border-radius: var(--radius-md);
-        font-size: 0.9rem;
+        gap: 8px;
+        margin-top: var(--spacing-md);
+        padding-top: var(--spacing-sm);
+        border-top: 1px solid var(--bg-tertiary);
+        font-size: 0.85rem;
     }
 
-    .hide-title {
+    /* 여닫는 체크상자. 눈에는 안 보이되 키보드 초점은 받는다. */
+    .hide-open {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .hide-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 12px;
+        border: 1px solid var(--bg-tertiary);
+        border-radius: var(--radius-full);
         color: var(--text-secondary);
         font-weight: 600;
         white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .hide-toggle::before {
+        content: '+';
+        font-weight: 700;
+    }
+
+    .hide-toggle:hover {
+        background: var(--bg-secondary);
+        color: var(--text-primary);
+    }
+
+    .hide-open:focus-visible + .hide-toggle {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+    }
+
+    .hide-open:checked + .hide-toggle {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #fff;
+    }
+
+    .hide-open:checked + .hide-toggle::before {
+        content: '\2715';
+        font-size: 0.75rem;
     }
 
     .hide-chips {
@@ -303,40 +350,82 @@
     .hide-chip {
         display: inline-flex;
         align-items: center;
-        gap: 4px;
-        padding: 2px 6px 2px 10px;
+        gap: 2px;
+        padding: 2px 3px 2px 12px;
         background: var(--primary-light);
-        color: var(--primary-dark);
+        border: 1px solid var(--primary);
+        /* --primary-dark 를 쓰면 기존 디자인에서 연녹색 바탕과 3.06:1 로 떨어진다
+           (13.6px 글씨는 4.5:1 이 있어야 한다). 재서 통과하는 값으로 못박는다. */
+        color: #1B5E20;
         border-radius: var(--radius-full);
+        font-weight: 600;
         white-space: nowrap;
     }
 
+    /* 손가락으로 누를 수 있게 22px 를 준다. 글자만 두면 너무 작다. */
     .hide-x {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
         border: 0;
+        border-radius: 50%;
         background: none;
         color: inherit;
-        cursor: pointer;
-        font-size: 0.8rem;
+        font-size: 0.75rem;
         line-height: 1;
-        padding: 2px 4px;
+        opacity: 0.85;
+        cursor: pointer;
     }
 
+    .hide-x:hover {
+        opacity: 1;
+        background: rgba(0, 0, 0, 0.08);
+    }
+
+    /* 스무 자짜리 말 하나를 넣는 칸이다. 넓힐 이유가 없다. */
     .hide-input {
-        flex: 1 1 200px;
-        min-width: 160px;
-        padding: 6px 10px;
+        width: 150px;
+        padding: 5px 12px;
         border: 1px solid var(--bg-tertiary);
         border-radius: var(--radius-full);
         background: var(--bg-primary);
         color: var(--text-primary);
-        font-size: 0.9rem;
+        font-size: 0.85rem;
+    }
+
+    .hide-input:focus {
+        outline: none;
+        border-color: var(--primary);
+    }
+
+    .hide-open:not(:checked) ~ .hide-input {
+        display: none;
+    }
+
+    .hide-note {
+        margin-left: auto;
+        color: var(--text-secondary);
+        white-space: nowrap;
+    }
+
+    /* --primary 는 2.78:1, --primary-dark 도 4.12:1 로 모자란다. 칩과 같은 값을 쓴다. */
+    .hide-note a {
+        margin-left: 6px;
+        color: #1B5E20;
+        font-weight: 600;
     }
 
     .hide-msg {
         flex-basis: 100%;
         color: var(--text-secondary);
-        font-size: 0.85rem;
         line-height: 1.5;
+    }
+
+    .hide-msg:empty {
+        display: none;
     }
 
     /* 사이트에 경고색 변수가 따로 없다. btn-danger 가 쓰는 색을 그대로 쓴다. */
@@ -344,26 +433,16 @@
         color: #C62828;
     }
 
-    .hide-note {
-        margin-bottom: var(--spacing-md);
-        padding: var(--spacing-sm) var(--spacing-md);
-        background: var(--bg-tertiary);
-        border-radius: var(--radius-md);
-        font-size: 0.88rem;
-        color: var(--text-secondary);
-    }
-
-    .hide-note a {
-        color: var(--primary);
-        font-weight: 600;
-    }
-
     @media (max-width: 480px) {
-        .hide-bar {
-            gap: 6px;
+        .hide-input {
+            flex: 1 1 100%;
+            width: auto;
+            padding: 8px 14px;
+            font-size: 0.95rem;
         }
 
-        .hide-input {
+        .hide-note {
+            margin-left: 0;
             flex-basis: 100%;
         }
     }

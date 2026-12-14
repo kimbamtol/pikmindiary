@@ -77,7 +77,7 @@ class 가릴말(BaseTest):
         self.client.force_login(self.me)
         r = self.client.get('/coordinates/')
         self.assertEqual(r.context['hidden_count'], 2)
-        self.assertContains(r, '2개가 빠져')
+        self.assertContains(r, '2개 빠짐')
 
     def test_이번엔_다_보기를_누르면_다_나온다(self):
         self.가리기('남근')
