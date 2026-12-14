@@ -122,6 +122,14 @@
                 <div class="hide-bar">
                     <input type="checkbox" id="hideOpen" class="hide-open">
                     <label for="hideOpen" class="hide-toggle">가릴 말</label>
+                    {% if not hidden_words %}
+                    {% comment %}
+                    아직 아무것도 안 넣은 사람에게는 단추만 있으면 못 찾는다.
+                    1920 화면에서 81px 짜리 회색 글씨 하나였다. 무엇에 쓰는지
+                    옆에 적어둔다. 말을 넣은 뒤에는 칩이 그 자리를 쓴다.
+                    {% endcomment %}
+                    <span class="hide-hint">보기 싫은 말을 넣어두면 목록과 지도에서 가립니다</span>
+                    {% endif %}
 
                     <span class="hide-chips" id="hideChips">
                         {% for w in hidden_words %}
@@ -306,13 +314,23 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        padding: 4px 12px;
-        border: 1px solid var(--bg-tertiary);
+        padding: 5px 14px;
+        border: 1px solid var(--primary);
         border-radius: var(--radius-full);
-        color: var(--text-secondary);
-        font-weight: 600;
+        background: var(--bg-secondary);
+        color: #1B5E20;
+        font-weight: 700;
         white-space: nowrap;
         cursor: pointer;
+    }
+
+    /* 안 넣어본 사람에게 무엇에 쓰는 단추인지 알려준다. */
+    .hide-hint {
+        color: var(--text-secondary);
+    }
+
+    .hide-open:checked ~ .hide-hint {
+        display: none;
     }
 
     .hide-toggle::before {
@@ -321,8 +339,7 @@
     }
 
     .hide-toggle:hover {
-        background: var(--bg-secondary);
-        color: var(--text-primary);
+        background: var(--primary-light);
     }
 
     .hide-open:focus-visible + .hide-toggle {
@@ -443,6 +460,10 @@
 
         .hide-note {
             margin-left: 0;
+            flex-basis: 100%;
+        }
+
+        .hide-hint {
             flex-basis: 100%;
         }
     }
