@@ -477,6 +477,100 @@
     })();
     </script>
 
+    <script>
+    /* 가릴 말 (목록과 지도에서 빼는 말). 회원에게만 보이는 줄이다.
+       넣은 말이 지금 몇 건에 걸리는지 서버가 같이 돌려준다.
+       0건이면 화면이 그대로인데, 왜 그대로인지 말해주지 않으면 고장으로 보인다.
+       그래서 0건일 때만 새로 안 열고 그 자리에서 설명한다. */
+    (function () {
+        var bar = document.querySelector('.hide-bar');
+        if (!bar) return;
+        var chips = bar.querySelector('#hideChips');
+        var input = bar.querySelector('#hideInput');
+        var msg = bar.querySelector('#hideMsg');
+        if (!chips || !input) return;
+
+        function csrf() {
+            var m = document.cookie.match('(^|;)\\s*csrftoken\\s*=\\s*([^;]+)');
+            return m ? decodeURIComponent(m.pop()) : '';
+        }
+        function words() {
+            return Array.prototype.map.call(
+                chips.querySelectorAll('.hide-chip'),
+                function (c) { return c.getAttribute('data-word'); }
+            );
+        }
+        function say(text, warn) {
+            if (!msg) return;
+            msg.textContent = text || '';
+            msg.classList.toggle('warn', !!warn);
+        }
+        function addChip(word) {
+            var chip = document.createElement('span');
+            chip.className = 'hide-chip';
+            chip.setAttribute('data-word', word);
+            chip.textContent = word;
+            var x = document.createElement('button');
+            x.type = 'button';
+            x.className = 'hide-x';
+            x.setAttribute('aria-label', word + ' 지우기');
+            x.textContent = '✕';
+            chip.appendChild(x);
+            chips.appendChild(chip);
+        }
+        function save(list, added) {
+            say('');
+            return fetch('/display/hidden/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-CSRFToken': csrf(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: 'words=' + encodeURIComponent(list.join(',')),
+                credentials: 'same-origin'
+            }).then(function (r) {
+                return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+            }).then(function (res) {
+                if (!res.ok || !res.data.ok) {
+                    say(res.data.error || '저장하지 못했습니다.', true);
+                    return;
+                }
+                if (!added) { window.location.reload(); return; }
+                var hit = 0;
+                (res.data.words || []).forEach(function (w) {
+                    if (w.word === added) hit = w.count;
+                });
+                if (hit > 0) { window.location.reload(); return; }
+                addChip(added);
+                input.value = '';
+                say('지금 이 말에 걸리는 글이 없습니다. 새로 올라오면 그때부터 가립니다.');
+            }).catch(function () { say('저장하지 못했습니다.', true); });
+        }
+
+        input.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();   // 필터 폼이 같이 날아가지 않게 막는다
+            var word = input.value.trim();
+            if (!word) return;
+            if (words().indexOf(word) !== -1) {
+                input.value = '';
+                say('이미 넣어둔 말입니다.');
+                return;
+            }
+            save(words().concat([word]), word);
+        });
+
+        chips.addEventListener('click', function (e) {
+            var x = e.target.closest ? e.target.closest('.hide-x') : null;
+            if (!x) return;
+            var chip = x.parentNode;
+            chip.parentNode.removeChild(chip);
+            save(words(), null);
+        });
+    })();
+    </script>
+
     <!-- JavaScript -->
     {% if beta_enabled %}<script src="{% static 'js/design-beta.js' %}?v=20261116b"></script>{% endif %}
     <script src="{% static 'js/weather-theme.js' %}?v=20260103e"></script>

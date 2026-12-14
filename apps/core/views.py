@@ -171,6 +171,52 @@ def set_list_density(request):
 
 
 @require_POST
+def set_hidden_words(request):
+    """목록과 지도에서 가릴 말 저장 - 회원 전용
+
+    쿠키를 안 쓰는 이유: 공용 PC 에서 남이 가려둔 말이 그대로 남는다.
+    밀도·쪽수는 그래도 괜찮은 취향이지만, 무엇을 보기 싫어하는지는 다르다.
+
+    보낸 목록으로 통째로 바꾼다. 하나씩 더하고 빼는 방식은 두 탭에서 동시에
+    만지면 한쪽이 조용히 사라진다.
+
+    돌려줄 때 말마다 지금 몇 건에 걸리는지 같이 준다. 0건이면 0건이라고
+    말해줘야 한다. 걸리는 줄 알고 안심하다가 그대로 보게 되는 게 제일 나쁘다.
+    """
+    from apps.accounts.models import CustomUser
+    from apps.coordinates.hidden import count_for_word
+
+    if not request.user.is_authenticated:
+        return JsonResponse(
+            {'ok': False, 'error': '로그인한 뒤에 쓸 수 있습니다.'}, status=403)
+
+    raw = request.POST.get('words', '')
+    words = []
+    for piece in raw.split(','):
+        word = piece.strip()
+        if not word or word in words:
+            continue
+        if len(word) > CustomUser.HIDDEN_WORD_MAXLEN:
+            return JsonResponse({
+                'ok': False,
+                'error': '한 번에 %d글자까지 넣을 수 있습니다.' % CustomUser.HIDDEN_WORD_MAXLEN,
+            }, status=400)
+        words.append(word)
+
+    if len(words) > CustomUser.HIDDEN_WORDS_MAX:
+        return JsonResponse({
+            'ok': False,
+            'error': '가릴 말은 %d개까지입니다.' % CustomUser.HIDDEN_WORDS_MAX,
+        }, status=400)
+
+    CustomUser.objects.filter(pk=request.user.pk).update(hidden_words=','.join(words))
+    return JsonResponse({
+        'ok': True,
+        'words': [{'word': w, 'count': count_for_word(w)} for w in words],
+    })
+
+
+@require_POST
 def set_list_paging(request):
     """목록 넘기기 방식 저장 - 회원은 계정에, 비회원은 쿠키에"""
     from apps.accounts.models import CustomUser

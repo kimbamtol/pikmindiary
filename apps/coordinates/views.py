@@ -45,7 +45,20 @@ def coordinate_list(request):
     region_filter = request.GET.get('region', '')
     if region_filter:
         queryset = queryset.filter(region=region_filter)
-    
+
+    # 회원이 가려둔 말이 든 글을 뺀다. 「이번만 다 보기」를 누르면 건너뛴다.
+    # 몇 개가 빠졌는지 안 보여주면 글이 사라졌다고 생각해서 버그로 신고한다.
+    # 그 숫자를 내려면 가리기 전 개수가 필요해서 쿼리가 하나 더 든다.
+    # 가릴 말을 등록한 사람에게만 드는 값이다.
+    from .hidden import hidden_words_of, exclude_hidden
+    from apps.accounts.models import CustomUser
+    hidden_words = hidden_words_of(request)
+    show_hidden = request.GET.get('show_hidden') == '1'
+    hiding = bool(hidden_words) and not show_hidden
+    queryset_before_hide = queryset
+    if hiding:
+        queryset = exclude_hidden(queryset, hidden_words)
+
     # 정렬
     sort = request.GET.get('sort', 'latest')
     if sort == 'likes':
@@ -71,6 +84,8 @@ def coordinate_list(request):
         page_number = 1
 
     total_count = queryset.count()
+    # 가리기 전 개수에서 빼면 몇 개가 빠졌는지 나온다. 가린 사람에게만 묻는다.
+    hidden_count = (queryset_before_hide.count() - total_count) if hiding else 0
     total_pages = max(1, -(-total_count // PAGE_SIZE))   # 올림 나누기
     page_number = min(max(page_number, 1), total_pages)  # 없는 쪽을 달라고 해도 끝 쪽을 준다
 
@@ -109,9 +124,15 @@ def coordinate_list(request):
     # 쪽을 넘겨도 검색어·분류·정렬이 따라가야 한다. 비면 빈 문자열이다.
     from urllib.parse import urlencode
     _keep = {k: v for k, v in (
-        ('q', query), ('category', category), ('sort', sort), ('region', region_filter)
+        ('q', query), ('category', category), ('sort', sort), ('region', region_filter),
+        # 다 보기로 켜둔 상태는 쪽을 넘겨도 유지돼야 한다. 안 그러면 2쪽부터
+        # 다시 가려져서 1쪽과 2쪽의 기준이 달라진다.
+        ('show_hidden', '1' if show_hidden else ''),
     ) if v}
     qs_prefix = (urlencode(_keep) + '&') if _keep else ''
+    # 「다 보기」와 「다시 가리기」 링크가 쓸, show_hidden 을 뺀 주소
+    _plain = {k: v for k, v in _keep.items() if k != 'show_hidden'}
+    qs_no_hidden = (urlencode(_plain) + '&') if _plain else ''
 
     # 좋아요/북마크 상태 조회
     coord_ids = [c.pk for c in first_page_items]
@@ -208,9 +229,15 @@ def coordinate_list(request):
         'prev_page': page_number - 1 if page_number > 1 else 0,
         'next_page_num': page_number + 1 if has_next else 0,
         'qs_prefix': qs_prefix,
+        'qs_no_hidden': qs_no_hidden,
         'site_notice': site_notice,
         'user_liked_coords': user_liked_coords,
         'user_bookmarked_coords': user_bookmarked_coords,
+        'hidden_words': hidden_words,
+        'hidden_count': hidden_count,
+        'show_hidden': show_hidden,
+        'hidden_words_max': CustomUser.HIDDEN_WORDS_MAX,
+        'hidden_word_maxlen': CustomUser.HIDDEN_WORD_MAXLEN,
     }
     return render(request, 'coordinates/list.html', context)
 
@@ -861,7 +888,17 @@ def map_view(request):
     if category:
         coordinates = coordinates.filter(category=category)
 
+    # 가려둔 말이 든 글은 지도에서도 뺀다. 목록에서만 빼면 지도를 열었을 때
+    # 그대로 나와서, 가린 게 아니라 고장 난 걸로 보인다.
+    # 쿼리는 안 늘어난다 (exclude 는 같은 쿼리에 조건이 붙는다). 가린 사람만
+    # 개수를 세느라 하나를 더 쓴다.
+    from .hidden import hidden_words_of, exclude_hidden
+    hidden_words = hidden_words_of(request)
+    before_hide = coordinates.count() if hidden_words else 0
+    coordinates = exclude_hidden(coordinates, hidden_words)
+
     coord_list = list(coordinates)
+    hidden_count = (before_hide - len(coord_list)) if hidden_words else 0
 
     # 글마다 첫 사진 하나. 한 번의 쿼리로 모아 온다 (예전엔 글 수만큼 물어봤다)
     first_image = {}
@@ -911,6 +948,7 @@ def map_view(request):
         'img_prefix': img_prefix,
         'categories': Coordinate.Category.choices,
         'category': category,
+        'hidden_count': hidden_count,
     }
     return render(request, 'coordinates/map.html', context)
 

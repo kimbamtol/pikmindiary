@@ -109,6 +109,40 @@
                 </form>
             </div>
 
+            {% comment %}
+            보기 싫은 말을 각자 적어두는 줄. 회원만 쓴다 (쿠키로 하면 공용 PC 에
+            남의 설정이 남는다). 건의 #24, #31 에서 나온 기능이다.
+            적어 넣은 말이 지금 몇 건에 걸리는지 그 자리에서 알려준다.
+            {% endcomment %}
+            {% if user.is_authenticated %}
+            <div class="hide-bar">
+                <span class="hide-title">가릴 말</span>
+                <span class="hide-chips" id="hideChips">
+                    {% for w in hidden_words %}
+                    <span class="hide-chip" data-word="{{ w }}">{{ w }}<button type="button"
+                            class="hide-x" aria-label="{{ w }} 지우기">✕</button></span>
+                    {% endfor %}
+                </span>
+                <input type="text" id="hideInput" class="hide-input"
+                    maxlength="{{ hidden_word_maxlen }}"
+                    placeholder="적어 넣으면 목록과 지도에서 가립니다"
+                    aria-label="가릴 말 적기">
+                <span class="hide-msg" id="hideMsg" role="status"></span>
+            </div>
+            {% endif %}
+
+            {% if hidden_count %}
+            <div class="hide-note">
+                가린 말 때문에 {{ hidden_count }}개가 빠져 있습니다.
+                <a href="?{{ qs_no_hidden }}show_hidden=1">이번엔 다 보기</a>
+            </div>
+            {% elif show_hidden and hidden_words %}
+            <div class="hide-note">
+                지금은 가린 말을 무시하고 다 보여주고 있습니다.
+                <a href="?{{ qs_no_hidden }}">다시 가리기</a>
+            </div>
+            {% endif %}
+
             <!-- 좌표 목록 -->
             <div class="density-bar" data-density="{{ list_density }}" data-density-target>
                 <div class="density-group" role="group" aria-label="목록 보기 방식">
@@ -238,6 +272,100 @@
     body[data-weather="rain"] .nerf-badge,
     body[data-weather="storm"] .nerf-badge {
         color: #FF9B8E;
+    }
+
+    /* 각자 보기 싫은 말을 적어두는 줄. 색은 변수로만 써서 수첩 디자인과
+       기존 디자인 양쪽에서 같이 바뀐다. */
+    .hide-bar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--spacing-sm);
+        margin-bottom: var(--spacing-md);
+        padding: var(--spacing-sm) var(--spacing-md);
+        background: var(--bg-secondary);
+        border-radius: var(--radius-md);
+        font-size: 0.9rem;
+    }
+
+    .hide-title {
+        color: var(--text-secondary);
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .hide-chips {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .hide-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 6px 2px 10px;
+        background: var(--primary-light);
+        color: var(--primary-dark);
+        border-radius: var(--radius-full);
+        white-space: nowrap;
+    }
+
+    .hide-x {
+        border: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+        font-size: 0.8rem;
+        line-height: 1;
+        padding: 2px 4px;
+    }
+
+    .hide-input {
+        flex: 1 1 200px;
+        min-width: 160px;
+        padding: 6px 10px;
+        border: 1px solid var(--bg-tertiary);
+        border-radius: var(--radius-full);
+        background: var(--bg-primary);
+        color: var(--text-primary);
+        font-size: 0.9rem;
+    }
+
+    .hide-msg {
+        flex-basis: 100%;
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        line-height: 1.5;
+    }
+
+    /* 사이트에 경고색 변수가 따로 없다. btn-danger 가 쓰는 색을 그대로 쓴다. */
+    .hide-msg.warn {
+        color: #C62828;
+    }
+
+    .hide-note {
+        margin-bottom: var(--spacing-md);
+        padding: var(--spacing-sm) var(--spacing-md);
+        background: var(--bg-tertiary);
+        border-radius: var(--radius-md);
+        font-size: 0.88rem;
+        color: var(--text-secondary);
+    }
+
+    .hide-note a {
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    @media (max-width: 480px) {
+        .hide-bar {
+            gap: 6px;
+        }
+
+        .hide-input {
+            flex-basis: 100%;
+        }
     }
 
     .density-bar {

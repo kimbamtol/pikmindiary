@@ -183,6 +183,32 @@ class CustomUser(AbstractUser):
         default=ListPaging.PAGES,
     )
 
+    # 목록과 지도에서 가릴 말. 쉼표로 끊어서 넣는다.
+    # 제목·엽서이름·설명 셋 중 하나에만 들어 있어도 가린다.
+    # 회원 기능이다. 쿠키로 하면 공용 PC 에서 남의 설정이 남는다.
+    #
+    # 상한이 있는 이유: 말 하나가 세 칸을 훑으므로 10개면 WHERE 에 조건이 30개
+    # 붙는다. icontains 라 색인을 못 쓰고 2,669행을 통째로 훑는다. 아직은 빠르지만
+    # 무제한으로 두면 글이 늘어날수록 목록이 같이 느려진다.
+    HIDDEN_WORDS_MAX = 10
+    HIDDEN_WORD_MAXLEN = 20
+
+    hidden_words = models.TextField(
+        '목록에서 가릴 말',
+        blank=True,
+        default='',
+        help_text='쉼표로 구분. 이 말이 들어간 글은 목록과 지도에서 안 보인다.',
+    )
+
+    def hidden_word_list(self):
+        """가릴 말을 목록으로. 빈 칸과 중복은 버린다."""
+        out = []
+        for raw in (self.hidden_words or '').split(','):
+            word = raw.strip()
+            if word and word not in out:
+                out.append(word)
+        return out[:self.HIDDEN_WORDS_MAX]
+
     # ───── 피크민 (이름 옆 표식 + 복사 효과) ─────
     # 색과 꽃은 고를 수 있다. 비워두면 id 에서 자동으로 뽑는다.
     # 머리(잎/봉오리/꽃)와 마릿수는 못 고른다 — copy_total 에서 계산된다.
